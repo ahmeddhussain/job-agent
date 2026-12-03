@@ -116,6 +116,34 @@ interface RawRow {
   text: string | null;
   content_hash: string;
   simhash: string | null;
+  /** The post's own page, for posts sent from the browser add-on (D55). */
+  url: string | null;
+}
+
+const LINKEDIN_POST = /^https:\/\/www\.linkedin\.com\/feed\/update\/urn:li:/;
+
+/** D55: a LinkedIn post's date comes from its id, so an old post is judged by its age. */
+export function postDated(j: CheckedJob, item: { url: string | null; posted_at: string }) {
+  return item.url && LINKEDIN_POST.test(item.url)
+    ? { ...j, job_posted_at: j.job_posted_at ?? item.posted_at }
+    : j;
+}
+
+/**
+ * D55: a sent post that names no way to apply ("DM me", "comment below") is applied to on the
+ * post itself: the user opens it and answers it as it asks.
+ */
+export function postTarget(
+  j: CheckedJob,
+  url: string | null,
+): { job: CheckedJob; viaPost: boolean } {
+  const has =
+    (j.apply_channel === 'email' && j.apply_email !== null) ||
+    (j.apply_channel === 'form' && j.apply_url !== null) ||
+    (j.apply_channel === 'whatsapp_dm' && j.apply_phone !== null);
+  return url && !has
+    ? { job: { ...j, apply_channel: 'form', apply_url: url }, viaPost: true }
+    : { job: j, viaPost: false };
 }
 
 class Stop extends Error {}
@@ -226,7 +254,7 @@ export async function runAgent(d: RunDeps): Promise<RunReport> {
     // 4. Process every stored item not processed yet, oldest first.
     const queue = db
       .prepare(
-        `SELECT id, source, source_name, posted_at, text, content_hash, simhash FROM raw_items
+        `SELECT id, source, source_name, posted_at, text, content_hash, simhash, url FROM raw_items
          WHERE processed_at IS NULL ORDER BY posted_at, id`,
       )
       .all() as RawRow[];
@@ -433,6 +461,7 @@ async function processItem(
     decision: Decision;
     dup: number | null;
     enr: Enrichment | null;
+    viaPost?: boolean;
   }[] = [];
   const seenHere = new Set<string>();
   for (const [i, job] of jobs.entries()) {
@@ -451,8 +480,8 @@ async function processItem(
       continue;
     }
     let enr: Enrichment | null = null;
-    let j = job;
-    if (!hardFilter(job, ctx).reason) {
+    let j = postDated(job, item);
+    if (!hardFilter(j, ctx).reason) {
       enr = await enrichJob(
         {
           http: d.http,
@@ -464,7 +493,7 @@ async function processItem(
           now: d.now(),
           log: d.log,
         },
-        job,
+        j,
         { rawSource: item.source, key: `${kb}.${String(i)}.enrich` },
       );
       j = enr.job;
@@ -473,8 +502,11 @@ async function processItem(
           `  enriched "${j.title}"${j.company ? ` · ${j.company}` : ''}: ${enr.directUrl ? `company site ${enr.directUrl}` : `description from ${enr.enrichedFrom ?? ''}`}`,
         );
     }
+    const sent = postTarget(j, item.url);
+    j = sent.job;
+    const viaPost = sent.viaPost;
     const decision = await scoreJob(ctx, j, item.text ?? '', `${kb}.${String(i)}.score`);
-    pending.push({ job: j, decision, dup: null, enr });
+    pending.push({ job: j, decision, dup: null, enr, viaPost });
   }
   db.transaction(() => {
     for (const p of pending) {
@@ -499,6 +531,7 @@ async function processItem(
             'UPDATE companies SET discovered_job = ? WHERE id = ? AND discovered_job IS NULL',
           ).run(id, p.enr.companyId);
       }
+      if (p.viaPost) db.prepare(`UPDATE jobs SET apply_note = 'post' WHERE id = ?`).run(id);
       d.out(
         `  ${p.decision.status.padEnd(12)} ${p.job.title}${p.job.company ? ` · ${p.job.company}` : ''}${p.decision.scores ? ` · fit ${String(p.decision.scores.final)}` : ''}${p.decision.skip_reason ? ` (${p.decision.skip_reason})` : ''}`,
       );

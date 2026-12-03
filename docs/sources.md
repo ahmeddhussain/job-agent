@@ -9,6 +9,7 @@ need your own WhatsApp or Gmail.
 | [Company boards](#company-boards) | none (public ATS feeds) | yes | `ats.enabled` |
 | [WhatsApp groups and channels](#whatsapp) | your WhatsApp, linked read-only | no | `whatsapp.enabled` |
 | [Job-alert emails](#job-alert-emails) | your Gmail | no | `gmail.enabled` + `alerts.enabled` |
+| [A post you see (LinkedIn or anywhere)](#a-post-you-see) | none (your own browser) | always | the add-on |
 | [A post by hand](#a-post-by-hand) | none | always | |
 
 Every source can be switched in the dashboard (Settings) or in your profile's
@@ -127,6 +128,25 @@ personal tokens are stripped before anything is stored.
 ```bash
 npm run agent -- collect alerts --dry-run
 ```
+
+## A post you see
+
+A job posted as an ordinary post (on LinkedIn, "we're hiring, DM me") isn't in any job search.
+Send it from your browser with the add-on ([daily-use.md](daily-use.md), section 7):
+
+1. Double-click a word in the post (or open the post on its own page).
+2. Right-click, then **Send this post to Job Agent**.
+
+A notice on the page says what happened. The agent prepares it at once (or when the run going
+now ends). The job card has a **Post** link back to it.
+
+- **LinkedIn:** the add-on takes the whole post (the part behind "…more" too), its link, its
+  author and its real date, so an old post that resurfaces is judged by its age.
+- **Anywhere else** (a Facebook group, X, a company page): select the whole post first.
+- **"DM me" or "comment below":** the CV and letter are prepared, and **Open to apply** opens
+  the post. You message the poster or comment; the agent never does.
+- The agent itself never opens these sites or signs in. The add-on reads only the post you
+  picked, and only when you pick it.
 
 ## A post by hand
 

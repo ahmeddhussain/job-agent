@@ -6,6 +6,12 @@ A Claude subscription (Pro or Max) and a Linux machine with a desktop (macOS sho
 but isn't tested yet). LinkedIn search and company boards work with no other account.
 WhatsApp and Gmail are optional ([sources.md](sources.md)).
 
+### Can it find jobs in LinkedIn posts?
+
+Not by itself: posts can only be seen signed in, and the agent never signs in to your
+accounts. Send them with one click instead: right-click the post, **Send this post to Job
+Agent** ([sources.md](sources.md#a-post-you-see)).
+
 ### Does it cost anything besides the subscription?
 
 No. It uses Claude Code on your subscription (the agent refuses to run with an API key),
@@ -22,6 +28,7 @@ Partly, and only where it's safe:
 | A company form without a captcha | Fills it, uploads the CV and **submits** it (switch off with `forms.auto_submit: false`) |
 | A form with a captcha, a sign-in, LinkedIn Easy Apply, Wuzzuf, Bayt, Indeed | Prepares everything; **Open to apply** opens it in your own browser; the add-on fills it, you submit |
 | WhatsApp | Prepares the CV and message; the add-on puts them in the chat, you press Send |
+| A post that says "DM me" or "comment" | Prepares the CV and letter; **Open to apply** opens the post; you message or comment |
 
 ### Does it notice jobs I applied to myself, and what companies answer?
 

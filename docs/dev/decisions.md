@@ -568,3 +568,14 @@ repo, commit 1769845).
 - **Decision:** Delete sets `jobs.deleted_at`; lists leave the job out, "show deleted" restores it. Only skipped jobs. Funnel and source numbers still count it.
 - **Why not remove the row:** dedupe compares new posts with stored jobs, so a removed job would come back with the next alert, be scored again and use the model again.
 - A deleted job that turns out to be applied to (D53) comes back.
+
+---
+
+## D55: Sending a post from the browser (Ahmed, 2026-12-03)
+- **Need:** jobs posted as ordinary LinkedIn posts ("we're hiring, DM me") never reach the agent: the public job search only sees job listings, and posts can only be seen signed in.
+- **Decision:** the add-on gets a right-click item, **Send this post to Job Agent**. The user double-clicks a word in the post (or opens the post on its own page) and picks it. The add-on reads that one post (its whole text, the part behind "…more" too, its link and author) and sends it to `/api/ext/post`. It is stored like a pasted post (`source` manual) with the post's link (`raw_items.url`, migration 008), and the queue is processed at once, or when the run going now ends.
+- **Date:** a LinkedIn post's id holds the time it was made (its first 41 bits are milliseconds), so an old post that resurfaces in the feed keeps its real date and the age limit applies. The server warns when a post is past the limit. Other sites get the day it was sent.
+- **Applying:** a post with an email, a form link or a WhatsApp number goes the usual way. A post that only says "DM me" or "comment" gets the post itself as its link (`apply_note` post): the agent prepares the CV and letter, **Open to apply** opens the post, and the user answers it. The agent never messages, comments or signs in.
+- **Works on any site** with a selection (a Facebook group, X, a company page); only LinkedIn has the post finder, link and date.
+- **Access:** one new permission, `contextMenus`. Picking the item grants `activeTab` for that tab, as a click on the add-on does; no page is read before that. The endpoint answers only the add-on's origin (D49). Sending the same post twice adds it once (`post:linkedin:<id>`, or the same text hash as a pasted post).
+- **Alternatives:** the agent signing in to LinkedIn to read the feed (against Ahmed's rule and LinkedIn's terms; risks the account); searching public posts through a search engine (patchy, days late, against the engine's terms); pasting in **+ Add a job** (still there, but four steps instead of one).

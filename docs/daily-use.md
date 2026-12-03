@@ -62,7 +62,7 @@ Only reachable from this machine (127.0.0.1). Click any job for its detail panel
   - **▶ Run** menu: run, process the queue only, dry run, retry waiting forms, recheck dates. It shows live output and a desktop notification at the end.
   - **Send all drafts:** confirm once, then the reviewed drafts are sent.
   - **Apply next:** opens the next "apply yourself" job in your browser; after Mark applied (or Skip / Not a fit) the next one opens.
-  - **＋ Add a job:** paste a post.
+  - **＋ Add a job:** paste a post. Quicker from the browser: right-click a post, **Send this post to Job Agent** (section 7).
 - **Keyboard:** `?` lists the shortcuts.
 
 | Section | What it's for |
@@ -159,6 +159,7 @@ Every real problem and its fix: `docs/dev/troubleshooting.md`.
 | LinkedIn, Indeed, Wuzzuf, Bayt | **Open to apply**, press the board's own Apply button, then click the add-on on the company's form. Easy Apply stays by hand |
 | A form with several steps | Click the add-on again on each step |
 | WhatsApp | **Message on WhatsApp**; when the chat has loaded, click the add-on. Check the chat and the message, press Send |
+| A job in a post (LinkedIn or anywhere) | Double-click a word in the post, right-click, **Send this post to Job Agent**. It is prepared at once; a post that says "DM me" opens with **Open to apply**, and you message the poster |
 
 Press **Mark applied** afterwards. The first time, WhatsApp Web asks you to link this browser (WhatsApp → Linked devices).
 

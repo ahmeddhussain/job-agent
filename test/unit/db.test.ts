@@ -22,6 +22,7 @@ describe('database', () => {
       '005_search_channels.sql',
       '006_learned_answers.sql',
       '007_mail_tracking.sql',
+      '008_post_url.sql',
     ]);
     expect(listTables(db)).toEqual([
       'application_mail',
@@ -54,6 +55,7 @@ describe('database', () => {
       '005_search_channels.sql',
       '006_learned_answers.sql',
       '007_mail_tracking.sql',
+      '008_post_url.sql',
     ]);
   });
 

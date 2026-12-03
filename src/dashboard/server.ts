@@ -50,6 +50,7 @@ import {
   ExtSession,
   ExtWhatsAppBody,
 } from './ext.js';
+import { ExtPostBody, postItem } from './post.js';
 import type { Io } from '../cli/program.js';
 
 const PAGE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dashboard', 'index.html');
@@ -140,6 +141,7 @@ interface Row {
   app_body: string | null;
   job_posted_at: string | null;
   post_text: string | null;
+  post_url: string | null;
   requirements: string | null;
   apply_phone: string | null;
   sent_at_app: string | null;
@@ -221,6 +223,7 @@ function toJob(r: Row) {
     job_posted_at: r.job_posted_at,
     applied_at: r.sent_at_app,
     post_text: r.post_text,
+    post_url: r.post_url,
     requirements: (() => {
       try {
         return JSON.parse(r.requirements ?? '[]') as string[];
@@ -526,6 +529,44 @@ export function buildDashboard(cfg: Config, db: Db, opts: DashboardOptions = {})
       return reply.code(400).send(extError(err));
     }
   });
+  // A post the user sent from their browser (D55): stored like a pasted one, then processed.
+  app.post('/api/ext/post', (req, reply) => {
+    const b = ExtPostBody.safeParse(req.body);
+    if (!b.success) {
+      const short = b.error.issues.some((i) => i.path[0] === 'text' && i.code === 'too_small');
+      return reply
+        .code(400)
+        .send({ error: short ? 'Too little text: select the whole post.' : 'bad request' });
+    }
+    const { item, ageDays } = postItem(b.data, new Date());
+    const r = insertRawItem(db, prepareRawItem(item), new Date().toISOString());
+    const max = current.filters.max_job_age_days;
+    const old = ageDays !== null && ageDays > max ? ` It is ${String(ageDays)} days old, past your ${String(max)}-day limit, so it will be skipped.` : '';
+    if (!r.inserted) {
+      const jobs = db
+        .prepare('SELECT title, status FROM jobs WHERE raw_item_id = ? ORDER BY id')
+        .all(r.id) as { title: string; status: string }[];
+      return reply.send({
+        ok: true,
+        inserted: false,
+        text: jobs.length
+          ? `Sent before: ${jobs.map((j) => `${j.title} (${j.status.replace('_', ' ')})`).join(', ')}.`
+          : 'Sent before. It is waiting in the queue.',
+      });
+    }
+    let text = 'Sent. Process the queue in the dashboard to prepare it.';
+    if (opts.runner) {
+      try {
+        text =
+          opts.runner.startSoon('queue') === 'started'
+            ? 'Sent. Preparing it now: see the dashboard.'
+            : 'Sent. It is prepared when the run going now ends.';
+      } catch (err) {
+        text = `Sent, but processing did not start: ${err instanceof Error ? err.message : String(err)}`;
+      }
+    }
+    return reply.send({ ok: true, inserted: true, id: r.id, text: text + old });
+  });
   app.post('/api/learned/forget', (req, reply) => {
     const b = z.strictObject({ question_norm: z.string().min(1).max(300) }).safeParse(req.body);
     if (!b.success) return reply.code(400).send({ error: 'bad request' });
@@ -583,7 +624,7 @@ export function buildDashboard(cfg: Config, db: Db, opts: DashboardOptions = {})
     }
     const rows = db
       .prepare(
-        `SELECT j.*, r.source, r.source_name, r.posted_at,
+        `SELECT j.*, r.source, r.source_name, r.posted_at, r.url AS post_url,
            1 + (SELECT count(*) FROM jobs d WHERE d.duplicate_of = j.id) AS seen,
            a.gmail_message_id, a.sent_at, a.cv_pdf, a.cv_md, a.cover_text, a.package_dir,
            a.why_this_role, a.ats_report, a.mode AS app_mode, a.manual_reason,

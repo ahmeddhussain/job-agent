@@ -45,7 +45,7 @@ is set, and checks `apiKeySource=none` before each run.
   joining. A test fails if the code calls any of those.
 - **Never signs in to job boards or LinkedIn for you**, and never clicks Easy Apply. Those
   jobs are prepared and handed to you.
-- **The add-on** sees a page only after you click it there, talks only to your dashboard on `127.0.0.1`, fills empty fields only, and never submits, sends, ticks boxes or signs in. It remembers short general answers you type (never contact details, sign-ins, long numbers or sensitive data), and you can remove them.
+- **The add-on** sees a page only after you click it there, talks only to your dashboard on `127.0.0.1`, fills empty fields only, and never submits, sends, ticks boxes or signs in. It remembers short general answers you type (never contact details, sign-ins, long numbers or sensitive data), and you can remove them. **Send this post to Job Agent** reads only the post you picked, only when you pick it, and sends it to your dashboard.
 - **Never solves or bypasses captchas.** A form with a captcha goes to "Apply yourself".
 - **Never sends email in the default mode.** `apply.mode: draft` only creates drafts; you
   send them. `send` mode exists, with score, priority and daily-cap guards, and you switch

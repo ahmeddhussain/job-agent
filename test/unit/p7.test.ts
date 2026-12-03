@@ -138,6 +138,7 @@ describe('migration 002', () => {
       '005_search_channels.sql',
       '006_learned_answers.sql',
       '007_mail_tracking.sql',
+      '008_post_url.sql',
     ]);
     expect(
       db.prepare('SELECT count(*) FROM raw_items WHERE processed_at IS NULL').pluck().get(),

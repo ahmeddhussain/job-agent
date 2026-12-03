@@ -32,6 +32,8 @@ export interface RunStatus {
 
 export class RunManager {
   private child: ChildProcess | null = null;
+  /** A job to start as soon as the current one ends (D55). */
+  private next: JobKind | null = null;
   private s: RunStatus = {
     running: false,
     kind: null,
@@ -53,6 +55,19 @@ export class RunManager {
 
   status(): RunStatus {
     return { ...this.s, lines: this.s.lines.slice(-400) };
+  }
+
+  /**
+   * Starts the job now, or once the one going ends (D55: a post sent mid-run isn't in that
+   * run's list, so the queue is processed again afterwards). Asking twice queues it once.
+   */
+  startSoon(kind: JobKind): 'started' | 'after' {
+    if (!this.child) {
+      this.start(kind);
+      return 'started';
+    }
+    this.next = kind;
+    return 'after';
   }
 
   start(kind: JobKind): RunStatus {
@@ -96,6 +111,9 @@ export class RunManager {
       this.s.exit_code = code;
       this.s.finished_at = new Date().toISOString();
       this.child = null;
+      const next = this.next;
+      this.next = null;
+      if (next) this.start(next);
     });
     child.on('error', (err) => {
       this.s.lines.push(`could not start the run: ${err.message}`);

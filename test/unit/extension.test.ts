@@ -88,6 +88,16 @@ const llm: Llm = {
 };
 const asked: string[] = [];
 
+const FIRST = ((BigInt(Date.parse('2026-11-29T12:00:00Z')) << 22n) | 7n).toString();
+const SECOND = ((BigInt(Date.parse('2026-11-30T12:00:00Z')) << 22n) | 9n).toString();
+/** Two posts the way LinkedIn's feed marks them up. */
+const FEED = `<!doctype html><title>Feed</title><main>
+ <div data-urn="urn:li:activity:${FIRST}"><span class="update-components-actor__title"><span aria-hidden="true">Sam Roe</span><span class="visually-hidden">Sam Roe</span></span>
+  <div class="update-components-text"><span>Happy Friday everyone! Our team had a great offsite this week in Alexandria.</span></div></div>
+ <div id="second" data-urn="urn:li:activity:${SECOND}"><span class="update-components-actor__title"><span aria-hidden="true">Jane Doe</span><span class="visually-hidden">Jane Doe</span></span>
+  <div class="update-components-text"><span>We are hiring a Junior DevOps Engineer in Cairo.<br>Linux, Docker and AWS.<br><span style="display:none">Send me a message if you are interested. Fresh graduates welcome.</span></span><button>…more</button></div></div>
+</main>`;
+
 let dir: string;
 let db: Db;
 let cfg: Config;
@@ -123,7 +133,9 @@ beforeAll(async () => {
        VALUES (?, 'form', 'manual', 'now', ?, ?, 'Dear team,\n\nI am applying.', 'Linux.')`,
     ).run(id, dir, join(dir, 'CV.pdf'));
   }
-  site = createServer((_q, r) => r.setHeader('Content-Type', 'text/html; charset=utf-8').end(FORM));
+  site = createServer((q, r) =>
+    r.setHeader('Content-Type', 'text/html; charset=utf-8').end(q.url === '/feed' ? FEED : FORM),
+  );
   await new Promise<void>((ok) => site.listen(0, '127.0.0.1', ok));
   formUrl = `http://127.0.0.1:${String((site.address() as AddressInfo).port)}/apply`;
   const ext = new ExtSession(
@@ -219,6 +231,56 @@ describe('the add-on in a browser', () => {
       '12 Old Street',
       1,
     ]);
+    await page.close();
+  }, 60_000);
+});
+
+describe('sending a post (D55)', () => {
+  it('sends the whole post around the selected words, with its link and author, once', async () => {
+    const page = await browser.newPage();
+    const feedUrl = formUrl.replace('/apply', '/feed');
+    await page.goto(feedUrl);
+    const worker = await (
+      await browser.waitForTarget((t) => t.url().endsWith('/background.js'))
+    ).worker();
+    if (!worker) throw new Error('no worker');
+    await worker.evaluate(`chrome.storage.local.set({ port: ${String(cfg.dashboard.port)} })`);
+    const send = async () =>
+      (await worker.evaluate(`(async () => {
+        const [t] = await chrome.tabs.query({ url: '${feedUrl}' });
+        return sendPost(t.id);
+      })()`)) as { text?: string; error?: string } | undefined;
+    const notice = () => page.evaluate(`document.getElementById('__jobAgentNotice')?.textContent`);
+
+    // Nothing selected on a feed: nothing sent, and the page says what to do.
+    expect((await send())?.error).toContain('Select the post first');
+    expect(await notice()).toContain('Select the post first');
+    expect(
+      db.prepare("SELECT count(*) FROM raw_items WHERE source_ref LIKE 'post:%'").pluck().get(),
+    ).toBe(0);
+
+    await page.evaluate(`(() => {
+      const w = document.querySelector('#second .update-components-text span').firstChild;
+      const r = document.createRange(); r.setStart(w, 8); r.setEnd(w, 14);
+      getSelection().removeAllRanges(); getSelection().addRange(r);
+    })()`);
+    const r = await send();
+    expect(r?.text).toBe('Sent. Process the queue in the dashboard to prepare it.');
+    expect(await notice()).toBe(r?.text);
+    const row = db
+      .prepare(
+        "SELECT source_name, author, url, text, posted_at FROM raw_items WHERE source_ref LIKE 'post:%'",
+      )
+      .get() as Record<string, string>;
+    expect(row).toEqual({
+      source_name: 'LinkedIn post by Jane Doe',
+      author: 'Jane Doe',
+      url: `https://www.linkedin.com/feed/update/urn:li:activity:${SECOND}/`,
+      // the whole post, the part behind "…more" too, line by line; not the first post
+      text: 'We are hiring a Junior DevOps Engineer in Cairo.\nLinux, Docker and AWS.\nSend me a message if you are interested. Fresh graduates welcome.',
+      posted_at: '2026-11-30T12:00:00.000Z',
+    });
+    expect((await send())?.text).toBe('Sent before. It is waiting in the queue.');
     await page.close();
   }, 60_000);
 });
@@ -456,7 +518,8 @@ describe('the server side', () => {
       .join('');
     expect(EXTENSION_ORIGIN).toBe(`chrome-extension://${id}`);
     // No access to any website until the user clicks the add-on on it.
-    expect(m.permissions).toEqual(['activeTab', 'scripting', 'storage']);
+    // contextMenus: "Send this post to Job Agent" (D55), which also only reaches the page clicked.
+    expect(m.permissions).toEqual(['activeTab', 'contextMenus', 'scripting', 'storage']);
     expect(m.host_permissions).toEqual(['http://127.0.0.1/*']);
   });
 

@@ -1,5 +1,6 @@
 // Moves data between the page and the user's own dashboard on 127.0.0.1. Nothing else is
-// contacted, and the page is only touched after the user opens the add-on on it.
+// contacted, and the page is only touched after the user opens the add-on on it, or picks
+// "Send this post to Job Agent" on it (D55).
 const DEFAULT_PORT = 8080;
 
 async function api(path, body) {
@@ -107,6 +108,39 @@ async function fill(tabId, jobId) {
     set(tabId, { running: false, text: String(err.message || err), error: true });
   }
 }
+
+// D55: a post the user picked (a LinkedIn post, a group post, any page with a job on it) goes
+// to the dashboard, which prepares it like any other job.
+async function sendPost(tabId) {
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['post.js'] });
+  const say = (text, error = false) =>
+    run(tabId, (t, e) => window.__jobAgentPost.notice(t, e), [text, error]);
+  try {
+    const post = await run(tabId, () => window.__jobAgentPost.read());
+    if (post.error) {
+      await say(post.error, true);
+      return post;
+    }
+    await say('Sending to Job Agent…');
+    const r = await api('/api/ext/post', post);
+    await say(r.text);
+    return r;
+  } catch (err) {
+    await say(String(err.message || err), true);
+    return { error: String(err.message || err) };
+  }
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({
+    id: 'send-post',
+    title: 'Send this post to Job Agent',
+    contexts: ['selection', 'page', 'link', 'image'],
+  });
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === 'send-post' && tab?.id !== undefined) sendPost(tab.id);
+});
 
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return false;

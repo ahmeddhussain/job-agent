@@ -50,6 +50,8 @@ export interface RawItemInput {
   media_path?: string | null;
   media_sha?: string | null;
   run_id?: number | null;
+  /** The post's own page, for items sent from the browser add-on (D55). */
+  url?: string | null;
 }
 
 export interface PreparedRawItem extends RawItemInput {
@@ -75,9 +77,9 @@ export function insertRawItem(
   const res = db
     .prepare(
       `INSERT INTO raw_items (source, source_ref, source_name, author, posted_at, collected_at,
-         text, media_path, content_hash, simhash, run_id)
+         text, media_path, content_hash, simhash, run_id, url)
        VALUES (@source, @source_ref, @source_name, @author, @posted_at, @collected_at,
-         @text, @media_path, @content_hash, @simhash, @run_id)
+         @text, @media_path, @content_hash, @simhash, @run_id, @url)
        ON CONFLICT (source, source_ref) DO NOTHING`,
     )
     .run({
@@ -92,6 +94,7 @@ export function insertRawItem(
       content_hash: item.content_hash,
       simhash: item.simhash,
       run_id: item.run_id ?? null,
+      url: item.url ?? null,
     });
   if (res.changes === 1) return { id: Number(res.lastInsertRowid), inserted: true };
   const existing = db

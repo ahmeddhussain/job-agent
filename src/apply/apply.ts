@@ -42,6 +42,7 @@ const NOTES: Record<string, string> = {
     'LinkedIn lists this as "Apply on company website": open the LinkedIn link, click Apply, and use the files below.',
   linkedin_easy_apply: 'Easy Apply on LinkedIn: upload the CV below and paste the cover letter.',
   form: 'The link is the application form itself.',
+  post: 'Answer the post the way it asks (message the poster, or comment). The agent never messages or comments for you.',
   blocked_host:
     'Apply on the job board (it does not allow automated access, so nothing was fetched).',
 };
