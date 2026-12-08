@@ -9,10 +9,19 @@ import type { GmailReader, MailSummary } from '../gmail/client.js';
 import { insertRawItem, prepareRawItem } from '../pipeline/dedupe.js';
 import { canonicalizeUrl } from '../util/url.js';
 
+function trimEndSpaces(l: string): string {
+  let i = l.length;
+  while (i > 0 && (l[i - 1] === ' ' || l[i - 1] === '\t')) i--;
+  return l.slice(0, i);
+}
+
 /** Email → text, keeping link targets "(https://…)" so apply links survive extraction. */
 export function alertToText(m: MailSummary, maxChars: number): string {
-  const body = m.html
-    ? convert(m.html, {
+  // Bodies come from senders: bound them before any parsing, so the work stays proportional
+  // to what is kept (HTML is verbose, so it gets more room).
+  const html = m.html?.slice(0, maxChars * 20);
+  const body = html
+    ? convert(html, {
         wordwrap: false,
         selectors: [
           { selector: 'a', options: { hideLinkIfSameAsText: true, linkBrackets: ['(', ')'] } },
@@ -20,14 +29,17 @@ export function alertToText(m: MailSummary, maxChars: number): string {
           { selector: 'table', format: 'block' },
         ],
       })
-    : (m.text ?? '');
+    : (m.text ?? '').slice(0, maxChars * 4);
   // Tracking-heavy links ("…/jobs/view/123/?trackingId=…&refId=…&trk=…") are reduced to
   // their canonical form first, so the size cap cuts fewer jobs (troubleshooting #18).
   const slim = body
     .replace(/https?:\/\/[^\s)]+/g, (u) => canonicalizeUrl(u) ?? u)
     // Zero-width and invisible padding (Indeed fills preheaders with U+200C / U+034F).
     .replace(/(?:[\u200b-\u200f\u2060\ufeff\u00ad]|\u034f)+/g, '')
-    .replace(/[ \t]+\n/g, '\n');
+    // Trailing spaces per line, in linear time (a /[ \t]+\n/ regex is quadratic on long runs).
+    .split('\n')
+    .map(trimEndSpaces)
+    .join('\n');
   const text = `Subject: ${m.subject}\nFrom: ${m.from}\n\n${slim}`
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -77,13 +89,18 @@ export async function collectAlerts(o: {
       skipped.push(m.subject);
       continue;
     }
-    items.push({
-      id,
-      subject: m.subject,
-      from: m.from,
-      text: alertToText(m, cfg.gmail.max_alert_chars),
-      posted_at: m.internalDate,
-    });
+    let text: string;
+    try {
+      text = alertToText(m, cfg.gmail.max_alert_chars);
+    } catch (err) {
+      // One malformed email must not stop the others, run after run.
+      o.log.warn(
+        { id, err: err instanceof Error ? err.message : String(err) },
+        'alert email skipped',
+      );
+      continue;
+    }
+    items.push({ id, subject: m.subject, from: m.from, text, posted_at: m.internalDate });
   }
   let inserted = 0;
   if (!o.dryRun) {

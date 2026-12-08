@@ -104,7 +104,7 @@ export function suggestions(db: Db, cfg: Config): Suggestion[] {
   for (const [w, n] of words) {
     const key = `exclude_title:${w}`;
     const already = settings.excluded_titles.some((p) => new RegExp(p, 'i').test(w));
-    if (n >= 2 && !already && !dismissed.has(key) && !kept.some((t) => new RegExp(`\\b${w}\\b`).test(t)))
+    if (n >= 2 && !already && !dismissed.has(key) && !kept.some((t) => t.split(/[^a-z0-9+#.]+/).includes(w)))
       out.push({
         key,
         kind: 'exclude_title',

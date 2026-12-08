@@ -30,15 +30,31 @@ function decodeEntities(s: string): string {
     .trim();
 }
 
+/**
+ * The bodies of ld+json script blocks, found in time linear in the page size: tag classes
+ * exclude '<' and '>', and each body is found with one forward search for its closing tag.
+ * (A single backtracking regex was quadratic on pages full of unclosed '<script' tags.)
+ */
+function* ldJsonBlocks(html: string): Generator<string> {
+  const open = /<script\b([^<>]*)>/gi;
+  const close = /<\/script\s*>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = open.exec(html))) {
+    close.lastIndex = open.lastIndex;
+    const c = close.exec(html);
+    if (!c) return; // nothing after this can close a block
+    if (/\btype\s*=\s*["']application\/ld\+json["']/i.test(m[1] ?? ''))
+      yield html.slice(open.lastIndex, c.index);
+    open.lastIndex = close.lastIndex;
+  }
+}
+
 /** The first schema.org JobPosting on the page, or null. */
 export function jsonLdJobPosting(html: string): PageJob | null {
-  const blocks = html.matchAll(
-    /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
-  );
-  for (const [, body] of blocks) {
+  for (const body of ldJsonBlocks(html)) {
     let data: unknown;
     try {
-      data = JSON.parse(body ?? '');
+      data = JSON.parse(body);
     } catch {
       continue;
     }

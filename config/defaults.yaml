@@ -109,12 +109,13 @@ llm:
     pinned_version: "2.1.317" # tested version (D17); a different version logs a warning
     home: data/claude-home # isolated HOME when a token is used: no user settings, hooks or plugins
     workdir: data/claude-work # empty cwd: no CLAUDE.md or project settings
-  extract_model: claude-haiku-5-5
-  score_model: claude-haiku-5-5
+  # One model for everything (D57): reading posts and emails, scoring, and all writing.
+  extract_model: claude-sonnet-5-5
+  score_model: claude-sonnet-5-5
   tailor_model: claude-sonnet-5-5 # all writing: CV, cover letter, email
   max_jobs_per_run: null # null = no cap: run until the subscription usage limit (R18)
   max_tailor_per_run: null # null = no cap; best matches are tailored first
-  timeout_seconds: 90
+  timeout_seconds: 180 # Sonnet reads long alert emails more slowly than a small model
   tailor_timeout_seconds: 300 # Sonnet writes a full CV + cover letter per call
   max_retries: 3
 

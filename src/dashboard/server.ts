@@ -756,6 +756,22 @@ export function buildDashboard(cfg: Config, db: Db, opts: DashboardOptions = {})
     if (!body.success) return reply.code(400).send({ error: z.prettifyError(body.error) });
     const exists = db.prepare('SELECT 1 FROM jobs WHERE id = ?').pluck().get(id);
     if (!exists) return reply.code(404).send({ error: 'job not found' });
+    // "Mark sent" on an email the agent drafted: only once the draft has left Gmail Drafts,
+    // or Send all would skip a draft that was never sent.
+    if (body.data.status === 'applied' && opts.gmail) {
+      const draft = db
+        .prepare(
+          `SELECT gmail_draft_id FROM applications
+           WHERE job_id = ? AND channel = 'email' AND gmail_draft_id IS NOT NULL AND sent_at IS NULL`,
+        )
+        .pluck()
+        .get(id) as string | undefined;
+      const gmail = draft ? await opts.gmail().catch(() => null) : null;
+      if (draft && gmail && (await gmail.draftExists(draft).catch(() => false)))
+        return reply.code(409).send({
+          error: 'This email is still in Gmail Drafts: send it there or with "Send all" first',
+        });
+    }
     const at = new Date().toISOString();
     db.transaction(() => {
       if (body.data.status) updateJobStatus(db, id, body.data.status, 'ahmed', at);

@@ -302,7 +302,8 @@ describe('learning from the user', () => {
     await page.type('#sal', '200,000 EGP a year');
     await page.type('#mid', 'Mohamed');
     await page.type('#lg', 'my-login');
-    await page.select('#np', 'b'); // corrects what the add-on chose
+    await page.focus('#np');
+    await page.keyboard.press('ArrowDown'); // corrects what the add-on chose, as a person does
     await page.click('button:not([type])');
     await vi.waitFor(
       () => {
@@ -317,6 +318,19 @@ describe('learning from the user', () => {
     expect(learned['middle name']).toEqual(['Mohamed', 'typed']);
     expect(learned['notice period']).toEqual(['1 month', 'typed']);
     expect(learned['do you have linux experience']).toEqual(['Yes', 'kept']);
+    // A page's own script can change values and fire a submit, but that is not the user's
+    // input (audit run 1): nothing it set is learned.
+    await page.evaluate(`(() => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      set.call(sal, '1'); set.call(mid, 'Evil');
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 500));
+    const after = Object.fromEntries(learnedAnswers(db).map((x) => [x.question_norm, x.value]));
+    expect([after['desired annual salary'], after['middle name']]).toEqual([
+      '200,000 EGP a year',
+      'Mohamed',
+    ]);
     // Contact details, sign-in fields, agreements, existing values: never.
     expect(Object.keys(learned).join()).not.toMatch(
       /email|first name|last name|login|agree|address/,

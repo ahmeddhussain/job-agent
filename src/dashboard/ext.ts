@@ -256,7 +256,10 @@ export class ExtSession {
     const learned = learnedAnswers(this.db);
     const byQuestion = new Map(learned.map((x) => [x.question_norm, x.value]));
     const found = new Map<string, Answer>();
+    const ownDocs = { dir: "", cvPath: "", coverText, whyThisRole: "" };
     for (const f of fields) {
+      // The profile's own answer wins; learned answers only fill gaps.
+      if (standardAnswer(f, profile, ownDocs) !== null) continue;
       const v = byQuestion.get(normQuestion(f.label));
       if (v === undefined) continue;
       if (!f.options) found.set(f.id, { value: v, options: [], source: 'learned' });

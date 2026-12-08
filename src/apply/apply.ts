@@ -186,7 +186,14 @@ export async function applyJob(d: ApplyDeps, job: JobRow, p: Prepared): Promise<
       title: job.title,
       now: d.now(),
     });
-    if (!guard.ok) {
+    // "Prepare anyway" is the user's answer to a review: it overrides the soft reasons (same
+    // recruiter, emailed before), never "already applied to this role".
+    const userQueued =
+      d.db
+        .prepare('SELECT by FROM status_history WHERE job_id = ? ORDER BY id DESC LIMIT 1')
+        .pluck()
+        .get(job.id) === 'ahmed';
+    if (!guard.ok && !(userQueued && guard.status === 'needs_review')) {
       updateJobStatus(d.db, job.id, guard.status, 'agent', at(), guard.reason);
       return { status: guard.status, mode: null, detail: guard.detail };
     }
@@ -250,7 +257,15 @@ export async function applyJob(d: ApplyDeps, job: JobRow, p: Prepared): Promise<
         ? 'apply on WhatsApp (the agent never sends WhatsApp messages)'
         : (NOTES[job.apply_note ?? ''] ?? 'apply on the site');
 
-    if (job.apply_channel === 'form' && d.forms && formEligible(formUrl, d.cfg) && formUrl) {
+    // D55: a post that only says "DM me" is answered by the user on the post itself, never
+    // opened or submitted by the agent.
+    if (
+      job.apply_channel === 'form' &&
+      job.apply_note !== 'post' &&
+      d.forms &&
+      formEligible(formUrl, d.cfg) &&
+      formUrl
+    ) {
       try {
         const r = await d.forms.run(
           {

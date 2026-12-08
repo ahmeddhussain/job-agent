@@ -1,4 +1,4 @@
-// Stage 5.3: raw text → structured jobs (Haiku via claude -p), then code-level checks
+// Stage 5.3: raw text → structured jobs (Sonnet via claude -p), then code-level checks
 // that don't trust the model: addresses must be copied from the post, URLs canonical.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -19,7 +19,7 @@ export function loadPrompt(name: string, vars: Record<string, string> = {}): str
 
 /** Removes characters that could close or fake our delimiters inside untrusted text. */
 export function fence(text: string): string {
-  return text.replace(/<\/?\s*(job_post|job)\s*>/gi, '[tag removed]');
+  return text.replace(/<\/?\s*(job_post|job|form|email|cv)\s*>/gi, '[tag removed]');
 }
 
 const EMAIL_RE = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;

@@ -177,7 +177,7 @@ describe('the server', () => {
       page: `https://www.linkedin.com/feed/update/urn:li:activity:${old}/`,
     });
     expect(r.body.text).toContain(
-      `124 days old, past your ${String(cfg.filters.max_job_age_days)}-day limit`,
+      `${String(Math.floor((Date.now() - Date.parse('2026-08-01T12:00:00Z')) / 86_400_000))} days old, past your ${String(cfg.filters.max_job_age_days)}-day limit`,
     );
   });
 

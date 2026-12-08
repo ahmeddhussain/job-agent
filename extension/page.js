@@ -405,12 +405,27 @@
   }
   const GO_ON =
     /submit|next|continue|save|apply|send|update|review|proceed|finish|تقديم|التالي|إرسال|ارسال|حفظ|متابعة/i;
+  // Fields the user changed themselves after the fill. A page's own script can change values
+  // too, but it cannot make trusted input events, so only these count as 'typed'.
+  const markTouched = (e) => {
+    if (!e.isTrusted || !watched) return;
+    const path = e.composedPath();
+    for (const id of watched.fields.keys()) {
+      const ref = refs.get(id);
+      const els = Array.isArray(ref) ? ref : [ref];
+      if (els.some((el) => el && path.includes(el))) watched.touched.add(id);
+    }
+  };
+  document.addEventListener('input', markTouched, true);
+  document.addEventListener('change', markTouched, true);
   function sendLearned() {
     if (!watched) return;
     const items = [];
     for (const [id, f] of watched.fields) {
       const value = valueOf(refs.get(id));
       if (!value || value.length > 400) continue;
+      const kept = watched.ours.get(id) === value;
+      if (!kept && !watched.touched.has(id)) continue; // changed by the page, not the user
       const { label, name, kind, inputType } = f;
       items.push({
         label,
@@ -418,7 +433,7 @@
         kind,
         inputType,
         value,
-        source: watched.ours.get(id) === value ? 'kept' : 'typed',
+        source: kept ? 'kept' : 'typed',
       });
     }
     const key = JSON.stringify(items);
@@ -440,7 +455,7 @@
     },
     true,
   );
-  document.addEventListener('submit', sendLearned, true);
+  document.addEventListener('submit', (e) => e.isTrusted && sendLearned(), true);
 
   // Some sites read the CV and fill the form themselves: wait until it stops changing.
   async function settled() {
@@ -534,6 +549,7 @@
         url: location.href,
         fields: new Map(learnable.map((f) => [f.id, f])),
         ours: new Map(Object.keys(answers).map((id) => [id, valueOf(refs.get(id) || [])])),
+        touched: new Set(),
         sent: '',
       };
     }

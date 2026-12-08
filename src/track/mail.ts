@@ -31,11 +31,11 @@ const FREEMAIL =
   /@(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|aol|proton(mail)?|gmx|mail)\.[a-z.]+$/i;
 
 export function addressOf(header: string): string {
-  return (
-    /<([^<>\s]+@[^<>\s]+)>/.exec(header)?.[1] ??
-    /[^\s<>"',;]+@[^\s<>"',;]+/.exec(header)?.[0] ??
-    ''
-  )
+  // The mailbox is the last <...> outside quoted display names and comments: a display name
+  // like "<jobs-noreply@linkedin.com>" must not pass as the sender.
+  const bare = header.replace(/"(?:[^"\\]|\\.)*"/g, ' ').replace(/\([^()]*\)/g, ' ');
+  const angles = [...bare.matchAll(/<([^<>\s]+@[^<>\s]+)>/g)];
+  return (angles.at(-1)?.[1] ?? /[^\s<>"',;]+@[^\s<>"',;]+/.exec(bare)?.[0] ?? '')
     .trim()
     .toLowerCase();
 }

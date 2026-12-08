@@ -24,7 +24,7 @@ CV selection (the layout is fixed; code fits it to one page):
 
 Cover letter (3 paragraphs, 180-250 words in total; aim for 200-230 and count before answering: over 250 is rejected):
 1. The role and company (or "the role" if the company is unknown), and a one-line pitch.
-2. Two of the job's specific requirements, each tied to concrete evidence: project, technology, result.
+2. Two of the job's specific requirements, each matched to a project at overview level: name the project and say what the candidate built or did there and with which technology, in one sentence each (e.g. "In the <project> project I built the CI/CD pipeline with Jenkins and Docker"). Stay high level: never describe an incident, bug, issue, outage, fix, root cause or troubleshooting story, and no internal details, file names or step-by-step accounts. The CV holds the details.
 3. Why this role, using the specialism motivation below (concrete, never "I want to learn" or "start of my career"), and a short call to action.
 - Greeting: "Dear Hiring Team," unless a hiring manager is named in the post. Closing: "Best regards,".
 - No cliches: never "I am writing to express my interest", "team player", "passionate about technology", "hard-working".

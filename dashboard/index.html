@@ -385,8 +385,8 @@
     try {
       const [j, d, s, p, r, st, sg, so, fu, run, del, nw] = await Promise.all([
         api("/api/jobs"), api("/api/jobs?include_duplicates=true&status=skipped"), api("/api/stats"), api("/api/profile"), api("/api/runs"),
-        api("/api/settings"), api("/api/suggestions"), api("/api/sources"), api("/api/followups"), api("/api/run"),
-        api("/api/jobs?deleted=true&include_duplicates=true"), api("/api/news"),
+        api("/api/settings"), api("/api/suggestions").catch(() => ({ suggestions: [] })), api("/api/sources").catch(() => ({ sources: [] })), api("/api/followups").catch(() => ({ due: [] })), api("/api/run"),
+        api("/api/jobs?deleted=true&include_duplicates=true"), api("/api/news").catch(() => ({ news: [] })),
       ]);
       Object.assign(state, { jobs: j.jobs, dup: d.jobs.filter((x) => x.skip_reason === "duplicate"), stats: s, profile: p, runs: r.runs, settings: st.settings, editable: st.editable, sugg: sg.suggestions, sources: so.sources, follow: fu.due, run, deleted: del.jobs, news: nw.news });
       // A selection only holds jobs that are still listed.

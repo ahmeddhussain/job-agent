@@ -32,10 +32,22 @@ export function isPrivateAddress(ip: string): boolean {
       a >= 224
     );
   }
+  if (isIP(ip) !== 6) return true; // not an address we can judge: refuse
   const v6 = ip.toLowerCase();
   if (v6 === '::' || v6 === '::1') return true;
-  if (v6.startsWith('::ffff:')) return isPrivateAddress(v6.slice(7));
-  return /^(fc|fd|fe8|fe9|fea|feb|ff)/.test(v6);
+  // IPv4-mapped, IPv4-compatible and NAT64 addresses carry an IPv4 address, in dotted or in
+  // hex form; URL parsing always gives the hex form ([::ffff:127.0.0.1] -> [::ffff:7f00:1]).
+  const m =
+    /^(?:::ffff:|::|64:ff9b::)(?:(\d+\.\d+\.\d+\.\d+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/.exec(v6);
+  if (m) {
+    if (m[1]) return isPrivateAddress(m[1]);
+    const hi = parseInt(m[2] ?? '0', 16);
+    const lo = parseInt(m[3] ?? '0', 16);
+    return isPrivateAddress(
+      `${String(hi >> 8)}.${String(hi & 255)}.${String(lo >> 8)}.${String(lo & 255)}`,
+    );
+  }
+  return /^(fc|fd|fe[89a-f]|ff|2002:)/.test(v6);
 }
 
 export interface HttpOptions {

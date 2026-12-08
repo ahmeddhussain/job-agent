@@ -125,7 +125,18 @@ export async function trackApplications(d: TrackDeps): Promise<TrackResult> {
            UNION SELECT 1 FROM application_mail WHERE thread_id = @t AND job_id IS NOT NULL`,
         )
         .get({ t: m.threadId }) !== undefined;
-    const notice = parseNotice(m);
+    let notice: MailFacts | null;
+    try {
+      notice = parseNotice(m);
+    } catch (err) {
+      // A malformed email is skipped, not allowed to stop tracking on every run.
+      d.log.warn(
+        { err: err instanceof Error ? err.message : String(err) },
+        'application mail skipped',
+      );
+      facts.set(m.id, NONE);
+      continue;
+    }
     if (tracked || !worthReading(m, me, known, t.skip_from)) facts.set(m.id, NONE);
     else if (notice) facts.set(m.id, notice);
     else forModel.push(m);
@@ -246,8 +257,20 @@ function applyMail(d: TrackDeps, m: MailSummary, f: MailFacts, r: TrackResult): 
       const next = back ? (f.kind as Status) : nextStatus(current, f.kind);
       // What the user decided after this email stands. A job applied to was never "not a
       // fit", though: an application is a fact.
+      // An application the agent drafted but nobody sent yet can't have been answered: a
+      // received email naming its company and title must not move it (or drop its draft
+      // from send-drafts). It is still shown as news.
+      const unsentDraft =
+        !sent &&
+        db
+          .prepare(
+            'SELECT 1 FROM applications WHERE job_id = ? AND gmail_draft_id IS NOT NULL AND sent_at IS NULL',
+          )
+          .get(match.job.id) !== undefined;
       const allowed =
-        next !== null && (BEFORE_APPLIED.has(current) || (byUser ?? '') <= m.internalDate);
+        next !== null &&
+        !unsentDraft &&
+        (BEFORE_APPLIED.has(current) || (byUser ?? '') <= m.internalDate);
       if (next !== null && allowed) {
         from = current;
         to = next;

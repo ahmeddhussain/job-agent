@@ -559,3 +559,34 @@ describe('audit follow-ups (D42) and dashboard actions (D43)', () => {
     ).toBe(503);
   });
 });
+
+describe('Mark sent on an email the agent drafted (2026-12-08)', () => {
+  it('is refused while the draft is still in Gmail Drafts, so Send all keeps it', async () => {
+    const d = db();
+    const id = addJob(d, 'IT Help Desk', 'Acme');
+    d.prepare(
+      `INSERT INTO applications (job_id, channel, to_email, mode, created_at, gmail_draft_id)
+       VALUES (?, 'email', 'hr@x.example', 'draft', 'now', 'r123')`,
+    ).run(id);
+    let inDrafts = true;
+    const gmail = { draftExists: () => Promise.resolve(inDrafts) } as unknown as GmailWriter;
+    const app = buildDashboard(cfg, d, {
+      configPath: cfgPath,
+      gmail: () => Promise.resolve(gmail),
+    });
+    const mark = () =>
+      app.inject({
+        method: 'PATCH',
+        url: `/api/jobs/${String(id)}`,
+        headers: { host: '127.0.0.1:8080', 'content-type': 'application/json' },
+        payload: { status: 'applied' },
+      });
+    const r = await mark();
+    expect(r.statusCode).toBe(409);
+    expect(r.json<{ error: string }>().error).toContain('still in Gmail Drafts');
+    expect(d.prepare('SELECT status FROM jobs WHERE id = ?').pluck().get(id)).toBe('ready');
+    inDrafts = false; // sent from Gmail by hand: now it can be marked
+    expect((await mark()).statusCode).toBe(200);
+    expect(d.prepare('SELECT status FROM jobs WHERE id = ?').pluck().get(id)).toBe('applied');
+  });
+});

@@ -359,6 +359,51 @@ describe('apply step with forms', () => {
   });
 });
 
+describe('apply step rules (2026-12-08)', () => {
+  const noForm = {
+    run: () => Promise.reject(new Error('the form filler must not run')),
+  } as unknown as FormFiller;
+  it('a post that only says "DM me" is never opened or submitted (D55)', async () => {
+    const db = seedDb();
+    db.prepare(`UPDATE jobs SET apply_note = 'post' WHERE id = 1`).run();
+    const job = db.prepare('SELECT * FROM jobs WHERE id = 1').get() as JobRow;
+    const r = await applyJob(
+      { db, cfg, profile, gmail: null, dryRun: false, now: () => new Date(), forms: noForm },
+      job,
+      prepared(),
+    );
+    expect(r).toMatchObject({ status: 'ready', mode: 'manual' });
+    db.close();
+  });
+
+  it('"Prepare anyway" overrides a same-recruiter review, not an earlier application to the role', async () => {
+    const db = seedDb();
+    db.prepare(
+      `INSERT INTO jobs (id, raw_item_id, title, title_norm, company, apply_channel, apply_email, fingerprint, flags, status, created_at, updated_at)
+       VALUES (10, 1, 'Network Engineer', 'network engineer', 'Acme', 'email', 'hr@acme.example', 'g', '[]', 'applied', 'now', 'now')`,
+    ).run();
+    db.prepare(
+      `INSERT INTO applications (job_id, channel, to_email, mode, created_at, sent_at) VALUES (10, 'email', 'hr@acme.example', 'send', ?, ?)`,
+    ).run(new Date().toISOString(), new Date().toISOString());
+    const deps = {
+      db,
+      cfg: { ...cfg, gmail: { ...cfg.gmail, enabled: false } },
+      profile,
+      gmail: null,
+      dryRun: false,
+      now: () => new Date(),
+      forms: noForm,
+    };
+    const job = () => db.prepare('SELECT * FROM jobs WHERE id = 2').get() as JobRow;
+    expect(await applyJob(deps, job(), prepared())).toMatchObject({ status: 'needs_review' });
+    db.prepare(
+      `INSERT INTO status_history (job_id, from_status, to_status, by, at) VALUES (2, 'needs_review', 'new', 'ahmed', 'now')`,
+    ).run();
+    expect((await applyJob(deps, job(), prepared())).status).not.toBe('needs_review');
+    db.close();
+  });
+});
+
 describe('send all reviewed drafts', () => {
   function gmail(existing: Set<string>, sent: string[]): GmailWriter {
     return {

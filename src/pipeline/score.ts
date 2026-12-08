@@ -1,4 +1,4 @@
-// Stage 5.5: tier → hard filters → scam flags → fit score (Haiku) → decision.
+// Stage 5.5: tier → hard filters → scam flags → fit score (Sonnet) → decision.
 // Cheap rules run first so the model is only asked about jobs that could be applied to.
 import type { Config } from '../config.js';
 import { FitResultSchema, type FitResult } from '../llm/schemas.js';

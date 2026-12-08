@@ -70,7 +70,7 @@ See [sources.md](sources.md) and [gmail-setup.md](gmail-setup.md).
 
 ## Models and limits
 
-`llm.extract_model` and `llm.score_model` (Haiku) read and score posts. `llm.tailor_model`
+`llm.extract_model` and `llm.score_model` (Sonnet, like all model calls: D57) read and score posts. `llm.tailor_model`
 (Sonnet) writes CVs, cover letters and the init profile. There is no cap by default: a run
 continues until your subscription's usage limit and stops cleanly there; the next run picks
 up where it stopped. `llm.max_jobs_per_run` / `max_tailor_per_run` set a cap if you want one.

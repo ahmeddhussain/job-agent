@@ -579,3 +579,31 @@ repo, commit 1769845).
 - **Works on any site** with a selection (a Facebook group, X, a company page); only LinkedIn has the post finder, link and date.
 - **Access:** one new permission, `contextMenus`. Picking the item grants `activeTab` for that tab, as a click on the add-on does; no page is read before that. The endpoint answers only the add-on's origin (D49). Sending the same post twice adds it once (`post:linkedin:<id>`, or the same text hash as a pasted post).
 - **Alternatives:** the agent signing in to LinkedIn to read the feed (against Ahmed's rule and LinkedIn's terms; risks the account); searching public posts through a search engine (patchy, days late, against the engine's terms); pasting in **+ Add a job** (still there, but four steps instead of one).
+
+---
+
+## D56: Fixes from security audit run 1 (2026-12-06)
+- **Audit:** the security-audit skill's full workflow on commit 0822c58 (reconnaissance, three hunting waves, two coverage critics, independent verifiers, bounded checks in a network-less sandbox). Budget-limited to the owner's usage cap, so a partial pass: 12 confirmed findings (2 medium, 10 low), 8 needing an owner-observed fact. The full report stays outside the repository (`~/security-audit-skill/job-agent/run-1/`).
+- **Fixed:**
+  - The form filler uploads only the checked CV; a scan with duplicate field ids makes the form manual; a model answer never replaces another answer. (Medium: a hostile page plus an injected question could upload `.env` or the Gmail token.)
+  - A duplicate posting re-targets another job only from an owner-configured company feed, never from a discovered board. (Medium: a stranger's board could receive the owner's application to a real company.)
+  - D55 is enforced: a post page is never opened or submitted by the agent.
+  - The private-address guard decodes IPv4 hidden in IPv6 (`[::ffff:7f00:1]`), for fetching and the form browser.
+  - The form browser blocks and closes popups, which had no request checks.
+  - Form text answers never claim a `not_held` item or repeat `known_gaps`; `fence()` also neutralizes `<form>`, `<email>` and `<cv>`.
+  - Add-on learning counts only trusted user input; page script and synthetic submits are ignored, and profile answers win over learned ones.
+  - CLI output shows control characters escaped (no terminal escape injection from labels, titles or emails).
+  - The JSON-LD and alert-email parsers are linear and bounded; one malformed email is skipped instead of stopping alerts or tracking on every run.
+  - The dashboard suggestions no longer compile title words as regexes (two "C++" discards blanked the page), and optional panels can fail without blanking it.
+  - `llm.max_jobs_per_run` and `max_tailor_per_run` are enforced.
+  - A received email cannot move a job whose agent draft is still unsent; `addressOf` reads the real mailbox, not an address in the display name.
+- **Not changed, for the owner to decide or check:** sender binding for status changes from email (would stop ATS-domain emails from updating statuses), a token for the loopback dashboard API (matters only if another local user or sandboxed app can reach 127.0.0.1), prompts in process arguments (same condition), boards guessed from a company name, Unicode tricks against the truth validator, retry limits for items whose model output always fails.
+
+
+---
+
+## D57: One model, overview letters, and two dashboard fixes (Ahmed, 2026-12-08)
+- **Sonnet 5.5 for every model call.** Reading posts and emails and scoring used Haiku; now `extract_model`, `score_model` and `tailor_model` are all `claude-sonnet-5-5`. The call timeout went from 90 to 180 seconds, since Sonnet reads long alert emails more slowly. Cost: more subscription usage per run.
+- **Cover letters stay at overview level.** Paragraph 2 names the project and what Ahmed built or did there, with which technology, in one sentence each. No incidents, bugs, fixes, root causes or step-by-step accounts: the CV holds the details.
+- **"Prepare anyway" overrides the soft re-apply reasons.** The guard sent a job back to review on every run when its recruiter had already received another application ("same recruiter", "emailed before"). The user's "Prepare anyway" now wins over those two reasons; "already applied to this role" still blocks.
+- **"Mark sent" waits for Gmail.** Marking an email the agent drafted as sent is refused while the draft is still in Gmail Drafts. Before, it recorded the draft as sent, so "Send all" skipped two drafts that were never sent. Those two (2026-12-08) were put back to ready, with a database backup.

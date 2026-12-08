@@ -260,7 +260,14 @@ export async function runAgent(d: RunDeps): Promise<RunReport> {
       .all() as RawRow[];
     d.out(`process: ${String(queue.length)} stored items to read`);
     const ctx = { cfg, profile: d.profile, matcher: d.matcher, llm: d.llm, runDate: '' };
+    const maxItems = cfg.llm.max_jobs_per_run; // optional per-run model budget (null = none)
     for (const [n, item] of queue.entries()) {
+      if (maxItems !== null && n >= maxItems) {
+        d.out(
+          `STOP: llm.max_jobs_per_run (${String(maxItems)}) reached. What's left continues on the next run.`,
+        );
+        break;
+      }
       ctx.runDate = d.now().toISOString().slice(0, 10);
       try {
         await processItem(d, ctx, item, stats);
@@ -512,9 +519,14 @@ async function processItem(
     for (const p of pending) {
       // A duplicate from a company feed (or traced to the company's form) gives the
       // original its direct link, so the original can be applied to on the company site.
-      const direct =
-        p.enr?.directUrl ??
-        (item.source === 'ats' || item.source === 'html' ? p.job.apply_url : null);
+      // Only a feed the owner configured counts: a discovered board carries whatever company
+      // name the post that named it claimed, so it must not re-target another job.
+      const ownerFeed =
+        (item.source === 'ats' || item.source === 'html') &&
+        db
+          .prepare(`SELECT 1 FROM companies WHERE name = ? AND source = 'config'`)
+          .get(item.source_name ?? '') !== undefined;
+      const direct = p.enr?.directUrl ?? (ownerFeed ? p.job.apply_url : null);
       if (p.dup !== null && direct) {
         db.prepare(
           `UPDATE jobs SET apply_url_direct = ? WHERE id = ? AND apply_url_direct IS NULL
@@ -553,7 +565,10 @@ export async function tailorQueue(
     db
       .prepare(`SELECT * FROM jobs WHERE status = 'new' ORDER BY priority, fit_score DESC, id`)
       .all() as (JobRow & { fit_reasons: string | null })[]
-  ).filter((j) => onlyJobId === undefined || j.id === onlyJobId);
+  )
+    .filter((j) => onlyJobId === undefined || j.id === onlyJobId)
+    // Optional per-run budget (null = none); the rest stays 'new' for the next run.
+    .slice(0, cfg.llm.max_tailor_per_run ?? undefined);
   d.out(`tailor: ${String(queue.length)} jobs to prepare`);
   if (queue.length === 0) return;
   const vocab = vocabularyFor(d.profile);

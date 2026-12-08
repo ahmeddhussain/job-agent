@@ -11,12 +11,13 @@ import { writeFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { join } from 'node:path';
 import type { Logger } from 'pino';
-import puppeteer, { type Browser, type Page } from 'puppeteer';
+import puppeteer, { TargetType, type Browser, type Page } from 'puppeteer';
 import type { Config } from '../config.js';
 import { FormAnswersSchema } from '../llm/schemas.js';
 import type { Llm } from '../llm/types.js';
 import { fence, loadPrompt } from '../pipeline/extract.js';
 import { profileForPrompt, type Profile } from '../profile/load.js';
+import { notHeldRegex } from '../tailor/validate.js';
 import { isPrivateAddress } from '../util/http.js';
 
 export interface FieldOption {
@@ -202,6 +203,16 @@ export function validAnswer(f: FormField, a: Answer): Answer | null {
   return v ? { ...a, value: v.slice(0, 3000), options: [] } : null;
 }
 
+/**
+ * Model text that may go into a form: never a claim of something the profile does not hold,
+ * and never the profile's private self-assessment (known gaps), which a page could ask for.
+ */
+export function textAllowed(v: string, p: Profile): boolean {
+  if (p.not_held.some((n) => notHeldRegex(n).test(v))) return false;
+  const low = v.toLowerCase();
+  return !p.known_gaps.some((g) => g.trim().length >= 8 && low.includes(g.trim().toLowerCase()));
+}
+
 /** Answers for a form's fields: the standard ones directly, the rest by the model, all from the profile. */
 export async function answerFields(
   deps: { cfg: Config; profile: Profile; llm: Llm },
@@ -209,6 +220,10 @@ export async function answerFields(
   job: FormJob,
   d: FormDocs,
 ): Promise<Map<string, Answer>> {
+  // Ids come from a scan that runs inside the page, so the page could reuse one to steer an
+  // answer into another field (for example a text answer into the file input).
+  if (new Set(fields.map((f) => f.id)).size !== fields.length)
+    throw new Error('the form reported duplicate field ids');
   const out = new Map<string, Answer>();
   const rest: FormField[] = [];
   for (const f of fields) {
@@ -253,7 +268,9 @@ export async function answerFields(
   for (const a of res.answers) {
     const f = rest.find((x) => x.id === a.id);
     const v = f ? validAnswer(f, a) : null;
-    if (f && v) out.set(f.id, v);
+    if (!f || !v || out.has(f.id)) continue;
+    if (v.value !== null && !textAllowed(v.value, deps.profile)) continue;
+    out.set(f.id, v);
   }
   return out;
 }
@@ -282,6 +299,15 @@ export class FormFiller {
         this.browser = await puppeteer.launch({
           headless: true,
           defaultViewport: { width: 1280, height: 900 },
+          // Request checks are per page, so a page may not open others (popups) that have none.
+          ignoreDefaultArgs: ['--disable-popup-blocking'],
+        });
+        this.browser.on('targetcreated', (t) => {
+          if (t.type() === TargetType.PAGE && t.opener())
+            void t.page().then(
+              (p) => p?.close(),
+              () => undefined,
+            );
         });
       }
       try {
@@ -337,7 +363,7 @@ export class FormFiller {
     await browser?.close().catch(() => undefined); // already closed by the user
   }
 
-  private async fill(page: Page, f: FormField, a: Answer): Promise<void> {
+  private async fill(page: Page, f: FormField, a: Answer, cvPath: string): Promise<void> {
     if (f.kind === 'radio' || f.kind === 'checkbox') {
       for (const id of a.options) {
         await page.evaluate(
@@ -355,8 +381,10 @@ export class FormFiller {
     if (!el) return;
     if (f.kind === 'file') {
       // The tsconfig has no DOM types; uploadFile exists on file-input handles.
+      // Only ever the checked CV, whatever the answer says.
+      if (a.source !== 'cv' || a.value !== cvPath) throw new Error('only the CV may be uploaded');
       await (el as unknown as { uploadFile: (...paths: string[]) => Promise<void> }).uploadFile(
-        a.value ?? '',
+        cvPath,
       );
       return;
     }
@@ -462,7 +490,7 @@ export class FormFiller {
           continue;
         }
         try {
-          await this.fill(page, f, a);
+          await this.fill(page, f, a, d.cvPath);
           if (f.kind === 'file') await settle(3000);
           const shown =
             a.value ??

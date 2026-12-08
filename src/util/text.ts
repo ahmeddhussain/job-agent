@@ -123,3 +123,12 @@ export function normalizeCompany(company: string | null | undefined): string | n
     .trim();
   return c === '' ? null : c;
 }
+
+// C0 controls except newline and tab, DEL, C1 controls and bidi overrides/isolates.
+// eslint-disable-next-line no-control-regex -- matching control characters is the point
+const TERMINAL_CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g;
+
+/** Text for the terminal: control characters are shown as \uXXXX, never interpreted. */
+export function terminalSafe(s: string): string {
+  return s.replace(TERMINAL_CONTROL, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
