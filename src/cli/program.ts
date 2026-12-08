@@ -155,6 +155,17 @@ export function buildProgram(io: Io): Command {
     });
 
   program
+    .command('score:backtest')
+    .description(
+      'rescore jobs you already decided on and compare old and new scores (read-only; one model call per job)',
+    )
+    .option('--limit <n>', 'how many decided jobs to rescore', '30')
+    .action(async (opts: { limit?: string }) => {
+      const { scoreBacktestCommand } = await import('./backtest.js');
+      await scoreBacktestCommand(loadConfig(configPath()), opts, io);
+    });
+
+  program
     .command('recheck-dates')
     .description('read the real posting date of jobs not yet applied to; skip the stale ones')
     .action(async () => {

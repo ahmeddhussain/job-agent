@@ -20,7 +20,13 @@ export interface Decision {
   angle: Angle | null;
   fit: FitResult | null;
   /** Final score = skills (model) and experience (code), weighted (D21). */
-  scores: { skills: number; experience: number; final: number } | null;
+  scores: {
+    skills: number;
+    experience: number;
+    role?: number;
+    role_label?: string | null;
+    final: number;
+  } | null;
   /** True when the job goes to the tailor queue (status new and above threshold). */
   tailor: boolean;
 }
@@ -54,6 +60,8 @@ export interface ScoreContext {
   llm: Llm;
   /** YYYY-MM-DD the run is evaluated on (deadlines). */
   runDate: string;
+  /** The owner's own past decisions, for the score prompt (D58); empty when none. */
+  examples?: string;
 }
 
 function locationOk(job: CheckedJob, cfg: Config): boolean {
@@ -110,15 +118,41 @@ export function hardFilter(
  */
 export function experienceScore(job: CheckedJob, cfg: Config): number {
   const t = cfg.scoring.experience_scores;
+  // Seniority the years don't show (D58): a lead/architect/manager title, or a post whose
+  // requirements ask to lead or manage people.
+  if (SENIOR_TITLE.test(job.title)) return Math.min(30, t.unknown);
+  if (job.requirements.some((r) => LEADS_PEOPLE.test(r))) return Math.min(50, t.unknown);
   if (job.seniority === 'junior' || job.seniority === 'intern') return t['0'];
   if (job.years_min === null) return t.unknown;
   const y = Math.min(Math.max(job.years_min, 0), 3);
   return t[String(y) as '0' | '1' | '2' | '3'];
 }
 
-export function combineScores(skills: number, experience: number, cfg: Config): number {
+const LEADS_PEOPLE = /\b(lead|manage|mentor|supervise)\b.{0,20}\b(team|engineers|people|staff)\b/i;
+
+/**
+ * Final score from role match, skills and experience (D21, D58). Without a role match (older
+ * recorded answers), the skills and experience weights are scaled up to fill its share.
+ */
+export function combineScores(
+  skills: number,
+  experience: number,
+  cfg: Config,
+  role: number | null = null,
+): number {
   const w = cfg.scoring.weights;
-  return Math.round(skills * w.skills + experience * w.experience);
+  if (role === null) {
+    const rest = w.skills + w.experience;
+    return Math.round((skills * w.skills + experience * w.experience) / rest);
+  }
+  return Math.round(role * w.role + skills * w.skills + experience * w.experience);
+}
+
+/** The candidate's target roles: one line per specialism (D44, D58). */
+export function targetRoles(p: Profile): string {
+  return Object.values(p.specialisms)
+    .map((s) => `- ${s.headline}`)
+    .join('\n');
 }
 
 /** Known ids the model may cite as evidence: facts, entries and skills. */
@@ -156,6 +190,8 @@ export async function fitScore(
     system: loadPrompt('score', {
       profile: profileForPrompt(ctx.profile),
       max_years: String(ctx.cfg.filters.max_years_required),
+      targets: targetRoles(ctx.profile),
+      examples: ctx.examples?.trim() || '(none yet)',
     }),
     prompt: ['Score this job.', '<job>', fence(JSON.stringify(view, null, 2)), '</job>'].join('\n'),
     schema: FitResultSchema,
@@ -197,10 +233,12 @@ export async function scoreJob(
   const { fit, dropped } = await fitScore(ctx, job, key);
   if (dropped > 0) flags.push('fit_evidence_dropped');
   const experience = experienceScore(job, ctx.cfg);
+  const role = fit.role_match ?? null;
   const scores = {
     skills: fit.fit_score,
     experience,
-    final: combineScores(fit.fit_score, experience, ctx.cfg),
+    ...(role !== null ? { role, role_label: fit.role ?? null } : {}),
+    final: combineScores(fit.fit_score, experience, ctx.cfg, role),
   };
   const withFit = { ...base, fit, scores };
 

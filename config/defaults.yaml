@@ -137,9 +137,10 @@ followup:
 
 scoring:
   weights:
-    # final score = skills * w.skills + experience * w.experience (D21)
-    skills: 0.7 # model: requirements, tools and domain vs the profile
-    experience: 0.3 # code: from the years the post asks for
+    # final score = role * w.role + skills * w.skills + experience * w.experience (D21, D58)
+    role: 0.4 # model: is the job's main work one of your target roles (your specialisms)?
+    skills: 0.4 # model: requirements, tools and domain vs the profile
+    experience: 0.2 # code: from the years the post asks for, and seniority words
   experience_scores:
     # 0-100 by years_min; fresh/junior/intern posts count as 0
     "0": 100

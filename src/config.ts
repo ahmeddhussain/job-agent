@@ -158,8 +158,11 @@ export const ConfigSchema = z.strictObject({
   }),
   scoring: z.strictObject({
     weights: z
-      .strictObject({ skills: ratio, experience: ratio })
-      .refine((w) => Math.abs(w.skills + w.experience - 1) < 1e-9, 'weights must add up to 1'),
+      .strictObject({ role: ratio.default(0), skills: ratio, experience: ratio })
+      .refine(
+        (w) => Math.abs(w.role + w.skills + w.experience - 1) < 1e-9,
+        'weights must add up to 1',
+      ),
     experience_scores: z.strictObject({
       '0': z.number().int().min(0).max(100),
       '1': z.number().int().min(0).max(100),

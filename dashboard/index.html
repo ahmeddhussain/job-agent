@@ -861,7 +861,7 @@
       overview: () => `
         <div class="kv">
           <span class="k">Status</span><span>${sel}</span>
-          <span class="k">Fit</span><span>${fit(j)} ${j.scores ? `<span class="faint">skills ${j.scores.skills} · experience ${j.scores.experience}</span>` : ""} ${prio(j)}</span>
+          <span class="k">Fit</span><span>${fit(j)} ${j.scores ? `<span class="faint">${j.scores.role !== undefined ? `role ${Number(j.scores.role)}${j.scores.role_label ? ` (${esc(j.scores.role_label)})` : ""} · ` : ""}skills ${Number(j.scores.skills)} · experience ${Number(j.scores.experience)}</span>` : ""} ${prio(j)}</span>
           <span class="k">Posted</span><span>${esc(rel(postedOf(j)))}${j.job_posted_at ? "" : ` <span class="faint">(date of the post or alert)</span>`}</span>
           <span class="k">Years asked</span><span>${j.years_min != null ? esc(j.years_min) : "not stated"}</span>
           <span class="k">Work mode</span><span>${esc(j.work_mode || "unknown")}</span>

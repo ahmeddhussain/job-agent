@@ -138,7 +138,16 @@ describe('hard filters and scam rules (PLAN 5.5)', () => {
     expect(experienceScore(job({ years_min: null }), cfg)).toBe(70);
     // Same skills, fresher post ranks higher.
     expect(combineScores(70, 100, cfg)).toBeGreaterThan(combineScores(70, 60, cfg));
-    expect(combineScores(80, 100, cfg)).toBe(86);
+    // No role match (older answers): skills and experience fill its share.
+    expect(combineScores(80, 100, cfg)).toBe(87);
+    // Role match (D58): the same skills and experience, a target role vs another field.
+    expect(combineScores(80, 100, cfg, 90)).toBe(88);
+    expect(combineScores(80, 100, cfg, 20)).toBe(60);
+    // Seniority the years don't show (D58).
+    expect(experienceScore(job({ title: 'Senior DevOps Engineer', years_min: null }), cfg)).toBe(
+      30,
+    );
+    expect(experienceScore(job({ requirements: ['Lead a team of 5 engineers'] }), cfg)).toBe(50);
   });
 
   it('detects scam patterns in English and Arabic', () => {

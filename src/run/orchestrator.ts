@@ -23,6 +23,7 @@ import { buildDigest, type Digest } from '../pipeline/digest.js';
 import { findJobDuplicate, findRawDuplicate } from '../pipeline/dedupe.js';
 import { enrichJob, type Enrichment } from '../pipeline/enrich.js';
 import { extractJobs, type CheckedJob } from '../pipeline/extract.js';
+import { decisionExamples } from '../pipeline/examples.js';
 import { fitScore, hardFilter, scoreJob, type Decision } from '../pipeline/score.js';
 import { specialismFor } from '../profile/specialisms.js';
 import { normalizeTitle } from '../util/text.js';
@@ -259,7 +260,14 @@ export async function runAgent(d: RunDeps): Promise<RunReport> {
       )
       .all() as RawRow[];
     d.out(`process: ${String(queue.length)} stored items to read`);
-    const ctx = { cfg, profile: d.profile, matcher: d.matcher, llm: d.llm, runDate: '' };
+    const ctx = {
+      cfg,
+      profile: d.profile,
+      matcher: d.matcher,
+      llm: d.llm,
+      runDate: '',
+      examples: decisionExamples(db), // the owner's own decisions teach the role match (D58)
+    };
     const maxItems = cfg.llm.max_jobs_per_run; // optional per-run model budget (null = none)
     for (const [n, item] of queue.entries()) {
       if (maxItems !== null && n >= maxItems) {

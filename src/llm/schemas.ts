@@ -77,6 +77,19 @@ export const FitResultSchema = z.strictObject({
     .max(10)
     .describe('Eligibility requirements the profile does not meet or cannot show'),
   summary: z.string().max(240),
+  // Role match (D58). Optional so older recorded answers still parse; the prompt asks for both.
+  role: z
+    .string()
+    .max(80)
+    .optional()
+    .describe('The main work of this job in a few words, e.g. "backend software development"'),
+  role_match: z
+    .number()
+    .int()
+    .min(0)
+    .max(100)
+    .optional()
+    .describe("How much this job's main work is one of the candidate's target roles, 0-100"),
 });
 export type FitResult = z.infer<typeof FitResultSchema>;
 

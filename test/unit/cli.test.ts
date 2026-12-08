@@ -26,6 +26,7 @@ const COMMANDS = [
   'send-drafts',
   'skipped',
   'retry-forms',
+  'score:backtest',
   'recheck-dates',
   'profile:list',
   'profile:use',

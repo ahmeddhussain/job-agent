@@ -43,7 +43,7 @@ All it needs is a **Claude subscription** (Pro or Max). Built with **TypeScript 
 | Collectors                | New jobs since the last run: LinkedIn's public search, company ATS feeds (Greenhouse, Lever, Ashby, SmartRecruiters, Workable), and optionally WhatsApp groups and channels (read-only) and Gmail job alerts | `src/collect/`                                 |
 | Dedupe                    | Five layers, from "same message" to "same job reposted elsewhere" to "already applied"                                                                                                                       | `src/pipeline/dedupe.ts`, `src/apply/guard.ts` |
 | Extract, enrich, discover | Claude Sonnet turns posts into structured jobs. The agent follows links to the full description and the company's own posting; companies found this way are polled from then on                              | `src/pipeline/`, `src/collect/ats/discover.ts` |
-| Score                     | Skills fit (every match must cite your profile) and experience (in code), against your title tiers                                                                                                           | `src/pipeline/score.ts`                        |
+| Score                     | Role match (your target roles, learned from your decisions), skills fit (every match must cite your profile) and experience (in code)                                                                        | `src/pipeline/score.ts`                        |
 | Tailor                    | Claude Sonnet picks and rewrites only your true facts; a validator rejects any number, tool or claim not in your profile                                                                                     | `src/tailor/`                                  |
 | Render and ATS check      | A PDF of exactly one page, then parsed the way an applicant tracking system reads it                                                                                                                         | `src/render/`                                  |
 | Apply                     | Web forms submitted when confirmed, Gmail drafts (or ready-to-send emails without Gmail), everything else ready for the add-on                                                                               | `src/apply/`                                   |
@@ -243,7 +243,7 @@ npm run agent -- companies
 
 **How it's wired** (D21, D42):
 
-- **Score:** 0.7 × skills fit (Sonnet; every matched requirement must cite profile evidence) plus 0.3 × experience level in code (0 years = 100 … 3 years = 60).
+- **Score:** 0.4 × role match (Sonnet: is the job's main work one of your target roles, calibrated on your own past applications and turn-downs) plus 0.4 × skills fit (every matched requirement must cite profile evidence) plus 0.2 × experience level in code (0 years = 100 … 3 years = 60; lead/senior titles and managing people count as senior). `agent score:backtest` rescores jobs you already decided on to check the scoring.
 - **Thresholds by title tier:** P1 ≥ 45, P2 ≥ 60, anything else ≥ 75 (all configurable).
 - **Skipped without a model call:**
   - excluded titles;
