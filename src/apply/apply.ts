@@ -32,7 +32,7 @@ export interface ApplyDeps {
 }
 
 export interface ApplyResult {
-  status: 'ready' | 'applied' | 'needs_review' | 'skipped';
+  status: 'new' | 'ready' | 'applied' | 'needs_review' | 'skipped';
   mode: 'draft' | 'send' | 'package' | 'submitted' | 'manual' | null;
   detail: string;
 }
@@ -211,6 +211,16 @@ export async function applyJob(d: ApplyDeps, job: JobRow, p: Prepared): Promise<
         status: 'ready',
         mode: 'manual',
         detail: `send it yourself to ${job.apply_email} (${join(p.dir, 'apply.md')})`,
+      };
+    }
+    if (!d.dryRun && !d.gmail) {
+      // Gmail is unavailable in this live run (for example an expired sign-in): nothing is
+      // recorded, so the job stays queued and is drafted on the next run with Gmail. Recording
+      // a "draft" here listed it under drafts to send with nothing in Gmail Drafts.
+      return {
+        status: 'new',
+        mode: null,
+        detail: `Gmail unavailable: the draft to ${job.apply_email} is made on the next run`,
       };
     }
     if (d.dryRun || !d.gmail) {

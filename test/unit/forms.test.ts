@@ -376,6 +376,28 @@ describe('apply step rules (2026-12-08)', () => {
     db.close();
   });
 
+  it('a live run without Gmail leaves an email job queued, not listed as a draft', async () => {
+    const db = seedDb();
+    const job = db.prepare('SELECT * FROM jobs WHERE id = 2').get() as JobRow;
+    const r = await applyJob(
+      {
+        db,
+        cfg: { ...cfg, gmail: { ...cfg.gmail, enabled: true } }, // Gmail on, but unavailable now
+        profile,
+        gmail: null,
+        dryRun: false,
+        now: () => new Date(),
+        forms: noForm,
+      },
+      job,
+      prepared(),
+    );
+    expect(r).toMatchObject({ status: 'new', mode: null });
+    expect(db.prepare('SELECT count(*) FROM applications WHERE job_id = 2').pluck().get()).toBe(0);
+    expect(db.prepare('SELECT status FROM jobs WHERE id = 2').pluck().get()).toBe('new');
+    db.close();
+  });
+
   it('"Prepare anyway" overrides a same-recruiter review, not an earlier application to the role', async () => {
     const db = seedDb();
     db.prepare(

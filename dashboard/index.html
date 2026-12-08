@@ -361,7 +361,7 @@
   const findJob = (id) => state.jobs.find((x) => x.id === id) || state.dup.find((x) => x.id === id) || state.deleted.find((x) => x.id === id);
   const by = (s) => state.jobs.filter((j) => j.status === s);
   const isManual = (j) => j.status === "ready" && (j.app_mode === "manual" || j.app_mode === "package");
-  const isDraft = (j) => j.status === "ready" && j.apply_channel === "email";
+  const isDraft = (j) => j.status === "ready" && j.apply_channel === "email" && !!j.gmail_draft_url; // a real Gmail draft, as Send all sends
   // "Applied" means really applied: a Rejected job counts only if it was marked applied first.
   const everApplied = (j) => ["applied", "interview", "offer"].includes(j.status) || (j.status === "rejected" && (j.history || []).some((h) => h.to === "applied"));
   const appliedSet = () => state.jobs.filter(everApplied);
